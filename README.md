@@ -1,6 +1,6 @@
 # PHABS
 
-Controle de uma lâmpada (ou outro aparelho ligado a um relé) pelo celular, usando Bluetooth e um Arduino.
+Controle de dispositivos elétricos (lâmpadas, tomadas, ventiladores, etc.) pelo celular, usando Bluetooth e um Arduino.
 
 O projeto tem duas partes:
 
@@ -14,7 +14,6 @@ O projeto tem duas partes:
 - Estado do aparelho sincronizado com o Arduino
 - Programação diária de horário (ex.: liga às 18:00 e desliga às 20:00), salva na memória do Arduino e mantida mesmo sem energia
 - Relógio com data e hora no display LCD
-- Temporizador regressivo com alarme sonoro
 
 ## Hardware
 
@@ -45,7 +44,7 @@ As ligações estão descritas no cabeçalho do arquivo `relogio_phabs.ino`.
 
 ### 2. Site
 
-1. Abra o site no **Chrome do Android** (ou Chrome/Edge no computador).
+1. Abra o site no **Chrome do Android** (ou Chrome/Edge no computador), infelizmente o iOS não é compatível com Web Bluetooth do HC-08.
 2. Ative o Bluetooth e a localização do celular.
 3. Toque em **Conectar ao HC-08** e escolha o módulo na lista.
 4. Use **Ligar** e **Desligar**, ou defina a programação diária no cartão correspondente.
@@ -73,7 +72,6 @@ Valem no Monitor Serial e pelo Bluetooth:
 - O site precisa ser aberto em **HTTPS** (a Vercel já fornece) e fora de janelas incorporadas.
 - O HC-08 aceita **uma conexão por vez**: desconecte de outros aplicativos antes.
 - O Arduino não consegue identificar o que está ligado ao relé. O tipo de aparelho (lâmpada, tomada, ventilador) é escolhido manualmente no site.
-- Use sempre o relé com cuidado: ele comanda tensão da rede elétrica. Se não tiver experiência, peça ajuda a quem tenha.
 
 ## Publicação
 
