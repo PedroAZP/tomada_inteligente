@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PHABS</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#14213d;--mut:#6b7691;--on:#16a34a;--off:#dc2626;--glow:#facc15;--bd:#e2e6f0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1220;--card:#171e33;--tx:#eef1fa;--mut:#8f9ab8;--bd:#273050;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1220;--card:#171e33;--tx:#eef1fa;--mut:#8f9ab8;--bd:#273050;color-scheme:dark}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:20px 16px 32px}
+h1{margin:0;font-size:28px;letter-spacing:4px;text-align:center}
+.sub{text-align:center;color:var(--mut);font-size:13px;margin:4px 0 20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:20px;margin-bottom:14px;text-align:center}
+.icon{font-size:88px;line-height:1;transition:.3s;filter:grayscale(1) opacity(.45)}
+.icon.on{filter:none;text-shadow:0 0 30px var(--glow);transform:scale(1.06)}
+.state{font-weight:700;font-size:20px;margin:10px 0 2px}
+.state.on{color:var(--on)}.state.off{color:var(--off)}
+.row{display:flex;gap:10px;margin-top:16px}
+button{flex:1;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;color:#fff;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+#bOn{background:var(--on)}#bOff{background:var(--off)}
+#bConn{width:100%;background:#2563eb;margin-top:0}
+.types{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.types button{flex:none;background:var(--bg);color:var(--tx);border:2px solid var(--bd);padding:10px 14px;font-size:15px}
+.types button.sel{border-color:#2563eb}
+.lbl{font-size:13px;color:var(--mut);margin:0 0 8px}
+#log{font-size:12px;color:var(--mut);text-align:left;margin-top:10px;max-height:90px;overflow:auto;white-space:pre-wrap}
+.pill{display:inline-block;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--bg);color:var(--mut);margin-top:8px}
+.pill.ok{color:var(--on)}
+.times{display:flex;gap:12px;justify-content:center;align-items:center}
+input[type=time]{font-size:20px;padding:8px;border-radius:10px;border:2px solid var(--bd);background:var(--bg);color:var(--tx)}
+#bProg{background:#2563eb}#bProgOff{background:#64748b}
+</style>
+</head>
+<body>
+<main>
+  <h1>PHABS</h1>
+  <p class="sub">Controle por Bluetooth (HC-08)</p>
+
+  <div class="card">
+    <button id="bConn">Conectar ao HC-08</button>
+    <span class="pill" id="status">Desconectado</span>
+    <div id="log"></div>
+  </div>
+
+  <div class="card">
+    <div class="icon" id="icon">💡</div>
+    <div class="state off" id="state">DESLIGADO</div>
+    <div class="sub" id="name" style="margin:0">Lâmpada</div>
+    <div class="row">
+      <button id="bOn" disabled>Ligar</button>
+      <button id="bOff" disabled>Desligar</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="lbl">Programação diária</p>
+    <div class="times"><input type="time" id="tIni" value="18:00"><span>até</span><input type="time" id="tFim" value="20:00"></div>
+    <div class="row">
+      <button id="bProg" disabled>Ativar</button>
+      <button id="bProgOff" disabled>Desativar</button>
+    </div>
+    <div class="sub" id="progInfo" style="margin:10px 0 0">Conecte para ver a programação</div>
+  </div>
+
+  <div class="card">
+    <p class="lbl">O que está ligado no relé?</p>
+    <div class="types" id="types"></div>
+  </div>
+</main>
+
+<script>
+// Comandos do código Arduino (relé de nível baixo tratado no próprio Arduino)
+const CMD_ON = "1\n";
+const CMD_OFF = "0\n";
+const SERVICE = 0xFFE0, CHAR = 0xFFE1;   // padrão do HC-08
+
+const TYPES = {
+  lampada:{emoji:"💡", nome:"Lâmpada"},
+  tomada:{emoji:"🔌", nome:"Tomada"},
+  ventilador:{emoji:"🌀", nome:"Ventilador"}
+};
+let device, ch, type = "lampada", on = false;
+const $ = id => document.getElementById(id);
+
+try { type = localStorage.getItem("phabs_type") || "lampada"; } catch(e){}
+if (!TYPES[type]) type = "lampada";
+
+function log(t){ const l=$("log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
+
+function render(){
+  const t = TYPES[type];
+  $("icon").textContent = t.emoji;
+  $("name").textContent = t.nome;
+  $("icon").classList.toggle("on", on);
+  $("state").textContent = on ? "LIGADO" : "DESLIGADO";
+  $("state").className = "state " + (on ? "on" : "off");
+  $("types").innerHTML = "";
+  for (const k in TYPES){
+    const b = document.createElement("button");
+    b.textContent = TYPES[k].emoji + " " + TYPES[k].nome;
+    if (k === type) b.className = "sel";
+    b.onclick = () => { type = k; try{localStorage.setItem("phabs_type",k);}catch(e){} render(); };
+    $("types").appendChild(b);
+  }
+}
+
+function setConnected(v){
+  $("bOn").disabled = $("bOff").disabled = $("bProg").disabled = $("bProgOff").disabled = !v;
+  $("status").textContent = v ? "Conectado" : "Desconectado";
+  $("status").className = "pill" + (v ? " ok" : "");
+  $("bConn").textContent = v ? "Desconectar" : "Conectar ao HC-08";
+}
+
+async function send(txt){
+  if (!ch) return;
+  const data = new TextEncoder().encode(txt);
+  try {
+    if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(data);
+    else await ch.writeValue(data);
+  } catch(e){ log("Erro ao enviar: " + e.message); }
+}
+
+let rx = "";
+function linha(l){
+  log("Arduino: " + l);
+  if (l.toUpperCase().includes("LAMPADA")){ on = !l.toUpperCase().includes("DESLIGAD"); render(); }
+  const m = l.match(/Prog (\d\d:\d\d)-(\d\d:\d\d)/);
+  if (m) $("progInfo").textContent = "Ativa: liga às " + m[1] + " e desliga às " + m[2];
+  else if (/Prog desativada/i.test(l)) $("progInfo").textContent = "Programação desativada";
+}
+function onData(ev){
+  rx += new TextDecoder().decode(ev.target.value);
+  const p = rx.split(/\r?\n/); rx = p.pop();
+  p.forEach(l => { if (l.trim()) linha(l.trim()); });
+}
+
+async function connect(){
+  if (!navigator.bluetooth){
+    log("Este navegador não suporta Web Bluetooth. Use o Chrome no Android ou no computador.");
+    return;
+  }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices:true,
+      optionalServices:[SERVICE]
+    });
+    device.addEventListener("gattserverdisconnected", () => { ch = null; setConnected(false); log("Desconectado."); });
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE);
+    ch = await svc.getCharacteristic(CHAR);
+    await ch.startNotifications();
+    ch.addEventListener("characteristicvaluechanged", onData);
+    setConnected(true);
+    log("Conectado a " + (device.name || "dispositivo"));
+    setTimeout(() => send("D\n"), 300);   // pede o estado atual
+  } catch(e){ log("Falha (" + e.name + "): " + e.message); setConnected(false); }
+}
+
+$("bConn").onclick = () => { (device && device.gatt.connected) ? device.gatt.disconnect() : connect(); };
+$("bOn").onclick = () => send(CMD_ON);
+$("bOff").onclick = () => send(CMD_OFF);
+$("bProg").onclick = () => send("A " + $("tIni").value + " " + $("tFim").value + "\n");
+$("bProgOff").onclick = () => send("A 0\n");
+render(); setConnected(false);
+</script>
+</body>
+</html>
