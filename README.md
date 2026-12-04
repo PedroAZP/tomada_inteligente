@@ -68,7 +68,7 @@ Valem no Monitor Serial e pelo Bluetooth:
 
 ## Limitações
 
-- O **Web Bluetooth não funciona no iPhone** (Safari e Chrome do iOS). No iPhone é preciso um navegador com suporte, como o Bluefy, ou um app nativo.
+- O **Web Bluetooth não funciona no iPhone** (Safari e Chrome do iOS). No iPhone é preciso um navegador com suporte, como o WebBLE (bluetooth browser), ou um app nativo.
 - O site precisa ser aberto em **HTTPS** (a Vercel já fornece) e fora de janelas incorporadas.
 - O HC-08 aceita **uma conexão por vez**: desconecte de outros aplicativos antes.
 - O Arduino não consegue identificar o que está ligado ao relé. O tipo de aparelho (lâmpada, tomada, ventilador) é escolhido manualmente no site.
